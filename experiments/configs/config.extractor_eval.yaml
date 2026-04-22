@@ -1,0 +1,28 @@
+bug_report_root: "./bug_reports"
+output_root: "./experiments/results_test"
+log_root: "./logs"
+
+use_trigger_extraction: true
+use_probe: false
+use_pruning: false
+
+use_remote_vllm: true
+use_local_ollama_fallback: false
+
+remote_vllm_endpoint: "http://203.234.62.35:8002/v1"
+remote_vllm_model: "qwen3.5-9b-local"
+remote_vllm_api_key: ""
+
+local_ollama_endpoint: "http://localhost:11434/v1"
+local_ollama_model: "qwen2.5:7b"
+local_ollama_api_key: ""
+
+llm_timeout_sec: 45
+probe_timeout_sec: 60
+full_execution_timeout_sec: 600
+
+probe_max_count: 3
+pruning_threshold: 1
+
+run_baseline_also: false
+stop_on_bug_error: false

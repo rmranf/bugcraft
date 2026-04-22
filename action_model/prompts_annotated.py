@@ -116,6 +116,12 @@ Provide a detailed reflection on the outcome of the last action, considering the
         *   **MOVE_TO_NEXT_CLUSTER:** The action was executed correctly, and the game state reflects the intended outcome. Furthermore, all steps within the current step cluster have been successfully completed, indicating that the agent should proceed to the next step cluster.
     *   In your feedback, explain in detail, the specific reasons that led to the chosen classification.
     *   What are the next steps if it was a failure or a success?
+    *   **Classification guardrails (strict):**
+        *   Only output **SUCCESS** if the intended state change is actually visible on the screen, or the command result is visibly reflected on the screen.
+        *   If your own reflection says the action "did not", "failed", "still", "not visible", "not open", "not accessible", or "did not navigate", the classification must be **FAILURE**.
+        *   Do **not** mark **SUCCESS** just because the screen looks plausible or intermediate. If the intended menu, toggle, command effect, or state change is absent, classify it as **FAILURE**.
+        *   Only output **MOVE_TO_NEXT_CLUSTER** if the current action succeeded **and** all steps in the current cluster are demonstrably complete.
+        *   If you are uncertain between SUCCESS and FAILURE, choose **FAILURE**.
 
 **Output:**
 
@@ -165,6 +171,14 @@ cluster_verification_prompt = """**Task:**
 3. **Final Assessment:**
     *   Based on your thorough verification, state whether the **MOVE_TO_NEXT_CLUSTER** classification is **CORRECT** or **INCORRECT**.
     *   Provide a detailed justification for your final assessment, referencing specific evidence from the trajectory and, if applicable, the Reflection LLM's output.
+
+**Output Contract:**
+*   Return exactly one JSON object and nothing else.
+*   The JSON object must contain both keys: `"reasoning"` and `"classification"`.
+*   `"classification"` must be exactly `"CORRECT"` or `"INCORRECT"`.
+*   Do not omit `"classification"`, even if you are uncertain.
+*   Do not wrap the JSON object in Markdown fences.
+
 **Step Clusters:**
 
 {step_clusters}
@@ -237,6 +251,12 @@ Generate a **thought** that does the following:
 9. **Be mindful of context.** The thought should take into account any relevant information from previous steps or the overall bug report.
 10. **Be careful when writing commands.** The command method that action LLM has access to handles the presses of t key and enter key for the command to be executed in Minecraft. Therefore, you don't need to press t or enter for a command to be executed. You only need to enter the command as one line, using `command()` method. THIS IS VERY IMPORTANT!
 11. **Verify Click Location:** **Before selecting a GUI element to interact with using `click_place()`, you will be provided with an **annotated** image of the game screen. Look at the annotated image to find the correct index for the GUI element you intend to click. This verification process helps ensure accuracy.**
+12. **Respect the current phase of the game:**
+    *   If the screenshot shows a first-person in-world view with HUD, do **not** plan menu-only actions such as opening world creation menus, clicking 'Options', 'More World Options', or toggling setup settings unless such a menu is visibly open.
+    *   If the screenshot shows a menu, do **not** plan in-world movement, block interaction, or slash commands that require gameplay unless the menu is actually closed.
+13. **Avoid repeating failed command families:** If the same command root (for example `/gamemode`, `/summon`, or `/tp`) has already failed two or more times in the recent trajectory, do **not** suggest the same root again unless there is clear new evidence that the state changed materially.
+14. **Do not invent hidden GUI solutions:** If a required button, menu, or toggle is not visible in the current screenshot, do not pretend it is available.
+15. **Keep the thought short:** Use at most four short sentences. Avoid rambling or speculative backup plans.
 
 These are the commands that the action LLM will use:
 
@@ -439,12 +459,15 @@ Generate a **thought** and an **action** that does the following:
     *   **Make the thought process clear and concise.** The thought should include the reasoning for choosing the next action, referencing the specific step or objective.
     *   **Be mindful of context.** The thought should take into account any relevant information from previous steps or the overall bug report.
     *   **Be careful when writing commands.** The command method that action LLM has access to handles the presses of t key and enter key for the command to be executed in Minecraft. Therefore, you don't need to press t or enter for a command to be executed. You only need to enter the command as one line, using `command()` method. THIS IS VERY IMPORTANT!
-    *   **How to move and turn.** Your abilities to interact with the world are quite limited. Therefore, use commands most of the time to interact with the world. To place blocks, to even move and turn; use commands. Basically, use commands wherever you can. However, clicks to interact with blocks and menus is OK and you should use the press command for those. There is no equivalent of directly clicking as a command.
+    *   **Phase discipline is mandatory.** If the screenshot is a first-person in-world gameplay view, do **not** propose world-setup/menu actions unless such a menu is visibly open. If the screenshot is a menu, do **not** propose in-world movement or gameplay-only commands.
+    *   **How to move and turn.** Use actual Minecraft commands only when the step explicitly requires a command or the effect can be achieved directly from gameplay. Otherwise use physical keys like `press("w", 0.5)` or GUI clicks. Never invent abstract commands or abstract keys such as `/forward` or `press("forward")`.
     *   **Verify Click Location:** Before selecting a GUI element to interact with using `click_place()`, look at the annotated image to find the correct index for the GUI element. This verification process helps ensure accuracy.
     *   **Do every configuration before creating the world:** Before pressing the create world button, make sure you do every configuration correctly, including correct options. If you don't, you cannot reverse this! Also look at future step clusters and be very strict about pressing the "Create World" button!
     *   **click_place limitations:** click_place() clicks only on the center of a rectangle. For clicks at specific points within the rectangle, consider alternatives you can achieve by pressing keys.
     *   If you need to select a world to play a previously created world in the world selection screen, firstly you must select that world by clicking on it and then click play. The selected world will be highlighted.
     *   **Be careful of loops.** Sometimes, as an agent you can go into loops where you retry the same action many times. If there is not a very good reason to do this, generate alternate solutions different from the bug report to achieve the ultimate goal: The crash. Don't be afraid to innovate. AVOID DOING THE SAME ACTION AT MOST 5 TIMES IN A ROW. You are probably doing something wrong. Seek alternate solutions.
+    *   **Avoid repeated failed command roots.** If the same command root has already failed two or more times in the recent trajectory, choose a materially different action family instead of retrying it again.
+    *   **Do not invent hidden GUI paths.** If the current screenshot does not visibly contain the needed menu or control, do not act as if it is present.
 
 2. **Action:**
     *   Based on the thought, generate a **list of commands** (an array of strings) to perform the action or actions described in the **Thought**.
@@ -469,6 +492,12 @@ Action: [
 "command2",
 "command3"
 ]
+
+Additional output rules:
+*   Keep the thought concise: at most four short sentences.
+*   Prefer exactly one action.
+*   Only output multiple actions when they are an inseparable atomic pair.
+*   Do not output long backup plans, speculative alternatives, or repeated re-statements.
 
 
 **Example:**
@@ -564,7 +593,10 @@ Provide feedback on whether the **Action** makes sense given the **Thought** and
     *   **Also, if the thought and action is planning to write a command but plans to open the chat menu by pressing "T", provide specific feedback the command method available already handles this. So, instead of pressing T, just use the command method as your action.**
     *   **Be careful of loops.** Sometimes, as an agent you can go into loops where you retry the same action many times. If there is not a very good reason to do this, generate alternate solutions different from the bug report to achieve the ultimate goal: The crash. Don't be afraid to innovate. AVOID DOING THE SAME ACTION AT MOST 5 TIMES IN A ROW. You are probably doing something wrong. Seek alternate solutions.
     *   **Innovate in multiple command failures.** If you fail to write a command many times, think of alternative ways of achieving the command, (Especially syntax errors!). For example, if you are having difficulties with getting an enchanted item in one command, first get the item then enchant it. Don't try rewriting the command in slightly different ways to fix syntax issues. It won't work! However, don't be too harsh when retrying a command that didn't have syntax errors that was from 5-10 iterations ago. That command didn't have syntax errors so now, it can work properly.
-    *   **How to move and turn.** Your abilities to interact with the world are quite limited. Therefore, use commands most of the time to interact with the world. To place blocks, to even move and turn; use commands. Basically, use commands wherever you can.
+    *   **Phase mismatch is an error.** If the screenshot/trajectory indicates first-person in-world gameplay, then proposing 'Options', 'More World Options', world creation toggles, or other setup GUI actions is incorrect unless such a menu is visibly open.
+    *   **Repeated failed command roots are incorrect.** If the same command root has already failed two or more times recently and the new action simply retries that root without concrete new evidence, classify it as `INCORRECT`.
+    *   **How to move and turn.** Use actual commands only when they are valid gameplay commands. Use physical keys for movement where needed. Never treat semantic labels like `forward`, `jump`, or `sneak` as valid slash commands or valid `press()` keys.
+    *   **Key-bind capture is a valid exception.** If the interface is clearly waiting for a new key binding, then a physical key press like `press("shift", 0.2)` or `press("space", 0.2)` is valid even though the screen is still a menu.
     *   When loading a world, make sure the world is selected before loading.
     *   **Do every configuration before creating the world:** Before pressing the create world button, make sure you do every configuration correctly, including correct options.
     *   **click_place limitations:** click_place() clicks only on the center of a rectangle. For clicks at specific points within the rectangle, consider alternatives.
@@ -575,10 +607,19 @@ Provide feedback on whether the **Action** makes sense given the **Thought** and
 
 **Output:**
 
-Your output should be a feedback report using the following `JudgmentModel` format:
+Your output must be exactly one JSON object using the `JudgmentModel` format:
 
-reasoning: [Your detailed reasoning here]
-classification: [CORRECT or INCORRECT]
+{{
+  "reasoning": "[Your detailed reasoning here]",
+  "classification": "CORRECT or INCORRECT"
+}}
+
+Additional rules:
+*   Include both `reasoning` and `classification`.
+*   `classification` must be exactly `CORRECT` or `INCORRECT`.
+*   Do not omit `classification`, even if you are uncertain.
+*   Do not return prose outside the JSON object.
+*   Do not wrap the JSON object in Markdown fences.
 
 **HERE IS YOUR TURN:**
 
@@ -645,8 +686,10 @@ NOW, PROVIDE THE FEEDBACK using the given format:
 
 **Feedback:**
 
-reasoning: "The thought proposes clicking on 'Create New World' and explicitly states the intention to verify the location using the annotated image, which is the correct procedure. The action correctly executes this using 'click_place(4)', assuming '4' corresponds to the 'Create New World' button in the annotated screenshot. This action aligns perfectly with the thought and the trajectory, which indicates a progression through the 'World Setup' step cluster. The action is efficient and correct."
-classification: "CORRECT"
+{{
+  "reasoning": "The thought proposes clicking on 'Create New World' and explicitly states the intention to verify the location using the annotated image, which is the correct procedure. The action correctly executes this using 'click_place(4)', assuming '4' corresponds to the 'Create New World' button in the annotated screenshot. This action aligns perfectly with the thought and the trajectory, which indicates a progression through the 'World Setup' step cluster. The action is efficient and correct.",
+  "classification": "CORRECT"
+}}
 
 **Example 2 (Incorrect Thought/Action - Command from Menu):**
 
@@ -748,7 +791,10 @@ Generate a **corrected thought** and a **corrected action** that addresses the f
     *   **Be mindful of context.** The thought should take into account any relevant information from previous steps or the overall bug report.
     *   **Be careful when writing commands.** The command method that action LLM has access to handles the presses of t key and enter key for the command to be executed in Minecraft. Therefore, you don't need to press t or enter for a command to be executed. You only need to enter the command as one line, using `command()` method. THIS IS VERY IMPORTANT!
     *   **Be careful of loops.** Sometimes, as an agent you can go into loops where you retry the same action many times. If there is not a very good reason to do this, generate alternate solutions different from the bug report to achieve the ultimate goal: The crash. Don't be afraid to innovate.
-    *   *   **How to move and turn.** Your abilities to interact with the world are quite limited. Therefore, use commands most of the time to interact with the world. To place blocks, to even move and turn; use commands. Basically, use commands wherever you can.
+    *   **Phase discipline is mandatory.** If the screenshot is a first-person in-world gameplay view, do **not** propose world-setup/menu actions unless such a menu is visibly open. If the screenshot is a menu, do **not** propose in-world movement or gameplay-only commands.
+    *   **Do not repeat failed command roots.** If the same command root has already failed two or more times recently, the corrected action must switch to a materially different action family unless the environment has visibly changed.
+    *   **How to move and turn.** Use actual Minecraft commands only when they are valid gameplay commands. Otherwise use physical keys. Never invent abstract commands or keys such as `/forward` or `press("forward")`.
+    *   **Key-bind capture is a valid exception.** If the current screen is clearly waiting for a replacement key binding, a physical key press like `press("shift", 0.2)` is valid and should not be rejected just because the UI is still a menu.
     *   **Verify Click Location:** If the next action involves clicking a GUI element, explicitly state in your thought that you will check the annotated image to find the correct index for `click_place()`.
     *   **Prioritize Alternate Solutions:** If the feedback mentions repeated actions, your goal should be avoiding them. Avoid repeating your previous actions, both the latest one given and the last iteration's actions. You are allowed to combine them however, since sometimes combining actions help. (Only applicable in command methods. Don't combine actions while using click_place)
 
@@ -776,6 +822,12 @@ Action: [
 
 "command3"
 ]
+
+Additional output rules:
+*   Keep the corrected thought concise: at most four short sentences.
+*   Prefer exactly one corrected action.
+*   Only output multiple actions when they are an inseparable atomic pair.
+*   Do not output long backup plans or repeated speculative prose.
 
 
 **Example:**

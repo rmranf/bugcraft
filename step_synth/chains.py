@@ -1,6 +1,8 @@
 from step_synth.prompts import *
 from step_synth.environment import *
 import os
+import re
+from dataclasses import asdict, dataclass
 from langchain_community.tools import TavilySearchResults
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
@@ -8,6 +10,27 @@ from langchain_core.output_parsers import StrOutputParser
 from pydantic import BaseModel, Field
 from typing import Type, Dict, Any, List
 from langchain_core.output_parsers import PydanticOutputParser
+from langchain_core.runnables import RunnableLambda
+from experiments.common.failure_taxonomy import TypedFailureError
+from experiments.common.profile_config import get_experiment_profile
+
+
+def _build_chat_llm() -> ChatOpenAI:
+    kwargs = {
+        "model_name": MODEL_NAME,
+        "temperature": 0,
+    }
+    if not STEP_SYNTH_ENABLE_THINKING:
+        kwargs["extra_body"] = {
+            "chat_template_kwargs": {
+                "enable_thinking": False,
+            }
+        }
+    if STEP_SYNTH_BASE_URL:
+        kwargs["base_url"] = STEP_SYNTH_BASE_URL
+    kwargs["api_key"] = STEP_SYNTH_API_KEY or "openai-compatible-noauth"
+    kwargs["request_timeout"] = STEP_SYNTH_REQUEST_TIMEOUT_SEC
+    return ChatOpenAI(**kwargs)
 
 search_tool = TavilySearchResults(
     max_results=5,
@@ -95,35 +118,233 @@ class StepSelection(BaseModel):
 step_selection_parser = PydanticOutputParser(pydantic_object=StepSelection)
 step_selection_instructions = step_selection_parser.get_format_instructions()
 
-s2r_rewrite_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-query_gen_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-judge_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-contradiction_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-suggestion_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-enhance_s2r_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-alternate_soln_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-node_extract_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-node_distill_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-step_cluster_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-reasnoning_trajectory_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-step_selection_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-cluster_check_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-cluster_rewrite_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-video_step_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-running_summary_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-final_cluster_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-mob_checker_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
-crash_checker_llm = ChatOpenAI(model_name=MODEL_NAME, temperature=0)
+s2r_rewrite_llm = _build_chat_llm()
+query_gen_llm = _build_chat_llm()
+judge_llm = _build_chat_llm()
+contradiction_llm = _build_chat_llm()
+suggestion_llm = _build_chat_llm()
+enhance_s2r_llm = _build_chat_llm()
+alternate_soln_llm = _build_chat_llm()
+node_extract_llm = _build_chat_llm()
+node_distill_llm = _build_chat_llm()
+step_cluster_llm = _build_chat_llm()
+reasnoning_trajectory_llm = _build_chat_llm()
+step_selection_llm = _build_chat_llm()
+cluster_check_llm = _build_chat_llm()
+cluster_rewrite_llm = _build_chat_llm()
+video_step_llm = _build_chat_llm()
+running_summary_llm = _build_chat_llm()
+final_cluster_llm = _build_chat_llm()
+mob_checker_llm = _build_chat_llm()
+crash_checker_llm = _build_chat_llm()
+
+
+@dataclass(frozen=True)
+class StepSynthRuntimeConfig:
+    profile_name: str
+    allow_setup_shortcut_commands: bool
+    comparable_entrypoint: bool
+    allow_model_schema_repair: bool
+    source: str
+
+
+_STEP_SYNTH_RUNTIME = StepSynthRuntimeConfig(
+    profile_name="E2",
+    allow_setup_shortcut_commands=True,
+    comparable_entrypoint=False,
+    allow_model_schema_repair=True,
+    source="legacy_env",
+)
+
+
+def _schema_repair_allowed() -> bool:
+    return bool(_STEP_SYNTH_RUNTIME.allow_model_schema_repair or STEP_SYNTH_FORCE_SCHEMA_REPAIR)
+
+
+def _sanitize_json_like_text(text: str) -> str:
+    sanitized = text.strip()
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", sanitized, flags=re.IGNORECASE)
+    if fenced:
+        sanitized = fenced.group(1).strip()
+    sanitized = sanitized.replace("\\'", "'")
+    return sanitized
+
+
+def _looks_like_structured_output_candidate(text: str, target_key: str) -> bool:
+    sanitized = _sanitize_json_like_text(text)
+    lowered = sanitized.lower()
+    target_key = target_key.lower()
+    has_json_shape = sanitized.startswith("{") and sanitized.endswith("}")
+    has_target_key = f'"{target_key}"' in lowered
+    if has_json_shape and has_target_key:
+        return True
+    return (
+        (
+            '"$defs"' in sanitized
+            or '"properties"' in lowered
+            or '"required"' in lowered
+        )
+        and (
+            '"step_clusters"' in lowered
+            or '"nodes"' in lowered
+        )
+    )
+
+
+schema_repair_chat = ChatPromptTemplate(
+    [
+        (
+            "system",
+            "You repair malformed structured outputs. "
+            "Return only a valid JSON instance that matches the requested target key. "
+            "Do not output a schema. Do not include $defs, properties, required, "
+            "title, description, or any explanatory text.",
+        ),
+        (
+            "user",
+            "Convert the following content into a valid JSON instance using top-level key "
+            "\"{target_key}\".\nContent:\n{raw_output}",
+        ),
+    ]
+)
+
+schema_repair_chain = schema_repair_chat | step_cluster_llm | StrOutputParser()
+
+
+def _repair_schema_output(raw_output: str, target_key: str) -> str:
+    return schema_repair_chain.invoke({"raw_output": raw_output, "target_key": target_key})
+
+
+def _extract_trailing_json_string(line: str, *, anchor: str = "") -> str | None:
+    working = line.strip()
+    if not working:
+        return None
+    if anchor:
+        anchor_index = working.find(anchor)
+        if anchor_index == -1:
+            return None
+        colon_index = working.find(":", anchor_index)
+        if colon_index == -1:
+            return None
+        search_start = colon_index + 1
+    else:
+        search_start = 0
+    first_quote = working.find('"', search_start)
+    if first_quote == -1:
+        return None
+    last_quote = working.rfind('"')
+    if last_quote <= first_quote:
+        return None
+    value = working[first_quote + 1:last_quote]
+    return value.replace('\\"', '"').replace("\\'", "'")
+
+
+def _salvage_step_clusters_from_text(text: str) -> StepClusterList | None:
+    clusters: List[StepCluster] = []
+    current_title: str | None = None
+    current_steps: List[str] = []
+    in_steps = False
+
+    for raw_line in _sanitize_json_like_text(text).splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if '"title"' in stripped:
+            if current_title and current_steps:
+                clusters.append(StepCluster(title=current_title, steps=current_steps))
+            current_title = _extract_trailing_json_string(stripped, anchor='"title"')
+            current_steps = []
+            in_steps = False
+            continue
+        if '"steps"' in stripped:
+            in_steps = True
+            continue
+        if in_steps:
+            if stripped.startswith("]"):
+                in_steps = False
+                continue
+            if stripped.startswith('"'):
+                item = _extract_trailing_json_string(stripped)
+                if item:
+                    current_steps.append(item)
+                continue
+
+    if current_title and current_steps:
+        clusters.append(StepCluster(title=current_title, steps=current_steps))
+    if clusters:
+        return StepClusterList(step_clusters=clusters)
+    return None
+
+
+def _parse_extracted_nodes(text: str) -> ExtractedNodes:
+    sanitized = _sanitize_json_like_text(text)
+    try:
+        return node_parser.invoke(text)
+    except Exception:
+        try:
+            return node_parser.invoke(sanitized)
+        except Exception:
+            if _schema_repair_allowed() and _looks_like_structured_output_candidate(sanitized, "nodes"):
+                try:
+                    repaired = _repair_schema_output(sanitized, "nodes")
+                    return node_parser.invoke(_sanitize_json_like_text(repaired))
+                except Exception as exc:
+                    raise TypedFailureError(
+                        failure_stage="step_synth",
+                        failure_type="parser",
+                        failure_code="node_parse_failed",
+                        failure_message=str(exc),
+                        failure_source="step_synth.chains.node_extract",
+                    ) from exc
+            raise TypedFailureError(
+                failure_stage="step_synth",
+                failure_type="parser",
+                failure_code="node_parse_failed",
+                failure_message=f"Unable to parse extracted nodes output: {sanitized}",
+                failure_source="step_synth.chains.node_extract",
+            )
+
+
+def _parse_step_clusters(text: str) -> StepClusterList:
+    sanitized = _sanitize_json_like_text(text)
+    try:
+        return step_cluster_parser.invoke(text)
+    except Exception:
+        try:
+            return step_cluster_parser.invoke(sanitized)
+        except Exception:
+            salvaged = _salvage_step_clusters_from_text(sanitized)
+            if salvaged is not None:
+                return salvaged
+            if _schema_repair_allowed() and _looks_like_structured_output_candidate(sanitized, "step_clusters"):
+                try:
+                    repaired = _repair_schema_output(sanitized, "step_clusters")
+                    return step_cluster_parser.invoke(_sanitize_json_like_text(repaired))
+                except Exception as exc:
+                    repaired_text = locals().get("repaired", sanitized)
+                    salvaged = _salvage_step_clusters_from_text(repaired_text)
+                    if salvaged is not None:
+                        return salvaged
+                    raise TypedFailureError(
+                        failure_stage="step_synth",
+                        failure_type="parser",
+                        failure_code="step_cluster_parse_failed",
+                        failure_message=str(exc),
+                        failure_source="step_synth.chains.step_clusters",
+                    ) from exc
+            raise TypedFailureError(
+                failure_stage="step_synth",
+                failure_type="parser",
+                failure_code="step_cluster_parse_failed",
+                failure_message=f"Unable to parse step clusters output: {sanitized}",
+                failure_source="step_synth.chains.step_clusters",
+            )
 query_gen_chat = ChatPromptTemplate(
     [("system", query_gen_prompt), ("user", "{bug_report}")]
 )
 
-s2r_rewrite_chat = ChatPromptTemplate(
-    [("system", initial_s2r_prompt), ("user", "{bug_report}")]
-)
-enhance_s2r_chat = ChatPromptTemplate(
-    [("system", enhance_s2r_prompt)]
-)
+s2r_rewrite_chat = None
+enhance_s2r_chat = None
 crash_checker_chat = ChatPromptTemplate(
     [("system", crash_checker_prompt+ "\n" + "{format_instructions}"),
     ],
@@ -132,12 +353,8 @@ crash_checker_chat = ChatPromptTemplate(
 suggestion_chat = ChatPromptTemplate(
     [("system", suggestion_prompt), ("user", "{bug_report}")]
 )
-alternate_soln_chat = ChatPromptTemplate(
-    [("system", alternate_soln_prompt), ("user", "{bug_report}")]
-)
-mob_checker_chat = ChatPromptTemplate(
-    [("system", mob_checker_prompt), ("user", "{bug_report}")]
-)
+alternate_soln_chat = None
+mob_checker_chat = None
 reasoning_trajectory_chat = ChatPromptTemplate(
     [("system", reasoning_trajectory_prompt), ("user", "BUG REPORT: \n{bug_report}\nCONTENT:{content}")]
 )
@@ -212,21 +429,74 @@ final_cluster_chat = ChatPromptTemplate(
     partial_variables= {"format_instructions": step_cluster_instructions}
 )
 query_chain = query_gen_chat | query_gen_llm | StrOutputParser()
-s2r_chain = s2r_rewrite_chat | s2r_rewrite_llm | StrOutputParser()
+s2r_chain = None
 judge_chain = judge_chat | judge_llm | judgment_parser
 contradiction_chain = contradiction_chat | contradiction_llm | contradiction_parser
 suggestion_chain = suggestion_chat | suggestion_llm | StrOutputParser()
-enhance_s2r_chain = enhance_s2r_chat | enhance_s2r_llm | StrOutputParser()
-alternate_soln_chain = alternate_soln_chat | alternate_soln_llm | StrOutputParser()
-node_extract_chain = node_extract_chat | node_extract_llm | node_parser
-node_distill_chain = node_distill_chat | node_distill_llm | node_parser
-step_cluster_chain = step_cluster_chat | step_cluster_llm | step_cluster_parser
+enhance_s2r_chain = None
+alternate_soln_chain = None
+node_extract_chain = node_extract_chat | node_extract_llm | StrOutputParser() | RunnableLambda(_parse_extracted_nodes)
+node_distill_chain = node_distill_chat | node_distill_llm | StrOutputParser() | RunnableLambda(_parse_extracted_nodes)
+step_cluster_chain = step_cluster_chat | step_cluster_llm | StrOutputParser() | RunnableLambda(_parse_step_clusters)
 reasoning_trajectory_chain = reasoning_trajectory_chat | reasnoning_trajectory_llm | StrOutputParser()
 step_selection_chain = step_selection_chat | step_cluster_llm | step_selection_parser
 cluster_check_chain = cluster_check_chat | cluster_check_llm | StrOutputParser()
-cluster_rewrite_chain = cluster_rewrite_chat | cluster_rewrite_llm | step_cluster_parser
+cluster_rewrite_chain = cluster_rewrite_chat | cluster_rewrite_llm | StrOutputParser() | RunnableLambda(_parse_step_clusters)
 video_step_chain = video_step_chat | video_step_llm | step_selection_parser
 running_summary_chain = running_summary_chat | running_summary_llm | StrOutputParser()
-final_cluster_chain = final_cluster_chat | final_cluster_llm | step_cluster_parser
-mob_checker_chain = mob_checker_chat | mob_checker_llm | StrOutputParser()
+final_cluster_chain = final_cluster_chat | final_cluster_llm | StrOutputParser() | RunnableLambda(_parse_step_clusters)
+mob_checker_chain = None
 crash_checker_chain = crash_checker_chat | crash_checker_llm | boolean_parser
+
+
+def _rebuild_profile_sensitive_chains() -> None:
+    global s2r_rewrite_chat, enhance_s2r_chat, alternate_soln_chat, mob_checker_chat
+    global s2r_chain, enhance_s2r_chain, alternate_soln_chain, mob_checker_chain
+
+    s2r_rewrite_chat = ChatPromptTemplate(
+        [("system", build_initial_s2r_prompt(_STEP_SYNTH_RUNTIME.allow_setup_shortcut_commands)), ("user", "{bug_report}")]
+    )
+    enhance_s2r_chat = ChatPromptTemplate(
+        [("system", build_enhance_s2r_prompt(_STEP_SYNTH_RUNTIME.allow_setup_shortcut_commands))]
+    )
+    alternate_soln_chat = ChatPromptTemplate(
+        [("system", build_alternate_soln_prompt(_STEP_SYNTH_RUNTIME.allow_setup_shortcut_commands)), ("user", "{bug_report}")]
+    )
+    mob_checker_chat = ChatPromptTemplate(
+        [("system", build_mob_checker_prompt(_STEP_SYNTH_RUNTIME.allow_setup_shortcut_commands)), ("user", "{bug_report}")]
+    )
+
+    s2r_chain = s2r_rewrite_chat | s2r_rewrite_llm | StrOutputParser()
+    enhance_s2r_chain = enhance_s2r_chat | enhance_s2r_llm | StrOutputParser()
+    alternate_soln_chain = alternate_soln_chat | alternate_soln_llm | StrOutputParser()
+    mob_checker_chain = mob_checker_chat | mob_checker_llm | StrOutputParser()
+
+
+def configure_step_synth_profile(
+    *,
+    profile_name: str,
+    comparable_entrypoint: bool,
+    source: str,
+) -> dict:
+    global _STEP_SYNTH_RUNTIME
+    profile = get_experiment_profile(profile_name)
+    _STEP_SYNTH_RUNTIME = StepSynthRuntimeConfig(
+        profile_name=profile.name,
+        allow_setup_shortcut_commands=profile.allow_setup_shortcut_commands,
+        comparable_entrypoint=bool(comparable_entrypoint),
+        allow_model_schema_repair=not comparable_entrypoint,
+        source=source,
+    )
+    _rebuild_profile_sensitive_chains()
+    return get_step_synth_runtime_manifest()
+
+
+def get_step_synth_runtime_manifest() -> dict:
+    return asdict(_STEP_SYNTH_RUNTIME)
+
+
+configure_step_synth_profile(
+    profile_name="E2",
+    comparable_entrypoint=False,
+    source="legacy_env",
+)

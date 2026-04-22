@@ -26,3 +26,4 @@ pillow
 minecraft_launcher_lib
 fastapi
 uvicorn
+PyYAML

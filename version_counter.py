@@ -1,4 +1,9 @@
 import json
+import os
+
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+LEGACY_OUTPUT_DIR = os.path.join(REPO_ROOT, "legacy_main_outputs")
+STEP_CLUSTERS_LOG_PATH = os.path.join(LEGACY_OUTPUT_DIR, "step_clusters_log.json")
 
 def count_unique_versions(json_data):
     """
@@ -28,10 +33,10 @@ def count_unique_versions(json_data):
 
 # Load the JSON data from the file
 try:
-    with open('step_clusters_log.json', 'r') as f:
+    with open(STEP_CLUSTERS_LOG_PATH, 'r', encoding='utf-8') as f:
         data = json.load(f)
 except FileNotFoundError:
-    print("Error: File 'step_clusters_log.json' not found.")
+    print(f"Error: File '{STEP_CLUSTERS_LOG_PATH}' not found.")
     exit()  # Exit the script if the file is not found
 
 # Count the unique versions

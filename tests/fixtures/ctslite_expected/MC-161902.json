@@ -1,0 +1,17 @@
+{
+  "schema_version": "cts_v0_1",
+  "bug_id": "MC-161902",
+  "reported_version": "1.14.4",
+  "entities": ["turtle", "vindicator"],
+  "items": [],
+  "ui_states": [],
+  "environment_states": ["water_contact"],
+  "actions": ["summon_turtle_with_passenger", "enter_water"],
+  "order_sensitive": false,
+  "notes": [
+    "Crash occurs when a turtle carrying a passenger enters water or is summoned in water."
+  ],
+  "uncertainties": [
+    "It is unclear whether the passenger type specifically must be vindicator."
+  ]
+}

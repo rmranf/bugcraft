@@ -1,0 +1,1 @@
+incident_id,date_kst,time_kst,bug_id,stage,endpoint,model_name,error_type,raw_error_body,payload_type,image_included,retry_used,request_body_chars,message_count,prompt_chars,trace_file_path,action_log_path,per_bug_result_path,notes

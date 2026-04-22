@@ -73,6 +73,7 @@ Avoid using command blocks, unless the given commands in the bug report is too l
 Finally, if the player needs to interact with a block, consider that they cannot turn their head. Spawn the needed block at face height in front of the player one block away using commands! (Not on directly on top of the player since that wouldn't work.) Example: /setblock ~ ~1 ~1 minecraft:command_block
 Very important: Do not include anything related to naming the world when creating a world in the generated steps, even if it is explicitly in the bug report!
 Unless it is explicitly in the bug report, or in the web content, don't write about which keys to press and menus to click. Instead, you should try to abstractize the process. This is done because you may hallucinate details on the plan, especially on keys/menus and this can be detrimental.
+If the provided bug report contains a section titled "Planner Harness Guidance", treat it as report-faithful planning constraints distilled from the bug report and evidence. Follow those constraints unless they directly conflict with an explicit command or explicit instruction already present in the bug report or supporting evidence.
 - **Start from launching the game**, including all actions from the main menu until the crash occurs.
 - **Clearly state** what each action does, any requirements, and any assumptions.
 - **Organize the steps** with main points and substeps, listing all actions to take.
@@ -89,6 +90,44 @@ Unless it is explicitly in the bug report, or in the web content, don't write ab
 
 **Note:** The provided web sources may be used to assist in creating the steps, but they may not always be relevant or helpful."""
 """Use /fill command to put blocks in the game. Use absolute coordinates when placing blocks, unless the commands are explicitly given in the bug report."""
+
+BASELINE_COMMAND_POLICY_ADDENDUM = """
+
+Comparable baseline command policy:
+- Preserve commands that already appear in the bug report or provided evidence exactly as written.
+- Report-faithful commands are allowed.
+- Do not introduce new setup shortcut commands, creative-mode shortcuts, cheats, flatworld setup, or other experimenter convenience commands unless they are explicitly supported by the bug report or provided evidence.
+"""
+
+E2_COMMAND_POLICY_ADDENDUM = """
+
+Command-assisted setup overlay policy:
+- Preserve commands that already appear in the bug report or provided evidence exactly as written.
+- Report-faithful commands are still preferred when they exist.
+- You may introduce setup shortcut commands, creative mode, cheats, flatworld setup, or other convenience commands when they simplify setup and do not contradict the bug report or provided evidence.
+"""
+
+
+def _command_policy_addendum(allow_setup_shortcut_commands: bool) -> str:
+    if allow_setup_shortcut_commands:
+        return E2_COMMAND_POLICY_ADDENDUM
+    return BASELINE_COMMAND_POLICY_ADDENDUM
+
+
+def build_initial_s2r_prompt(allow_setup_shortcut_commands: bool) -> str:
+    return initial_s2r_prompt + _command_policy_addendum(allow_setup_shortcut_commands)
+
+
+def build_enhance_s2r_prompt(allow_setup_shortcut_commands: bool) -> str:
+    return enhance_s2r_prompt + _command_policy_addendum(allow_setup_shortcut_commands)
+
+
+def build_alternate_soln_prompt(allow_setup_shortcut_commands: bool) -> str:
+    return alternate_soln_prompt + _command_policy_addendum(allow_setup_shortcut_commands)
+
+
+def build_mob_checker_prompt(allow_setup_shortcut_commands: bool) -> str:
+    return mob_checker_prompt + _command_policy_addendum(allow_setup_shortcut_commands)
 contradiction_prompt = """**Task Description**:  
 You are an advanced language model tasked with analyzing a sequence of step-by-step instructions (S2R) and identifying any contradictions, ambiguities, or inconsistencies within the instructions. The goal is to ensure clarity, logical flow, and alignment with expected outcomes based on provided contextual information (e.g., game mechanics, system behavior). For each identified issue, you must also provide a description explaining why it could cause a problem.
 
@@ -151,6 +190,7 @@ Using the following bug report, initial set of Steps to Reproduce (S2R), and any
 - **Command Precedence:** If the initial bug report contains commands, those commands **take precedence** over any suggested commands. If a suggestion proposes a command that would change or override a command in the initial bug report, you should **ignore** that part of the suggestion.
 - **Suggestion Integration:** If a suggestion does not involve commands, or if the suggested commands do not conflict with the initial bug report's commands, you must implement those suggestions as written.
 - **Focus on Suggestions:** Your primary focus is to rewrite the S2R based on the provided suggestions. Only consider the suggestions when making changes. **Do not avoid making changes that are suggested, even if you believe they might be unnecessary. Your task is to implement the suggestions, not to judge their necessity.**
+- **Planner Harness Guidance:** If the initial bug report contains a section titled "Planner Harness Guidance", treat it as report-faithful constraints derived from the bug report and evidence. Keep those constraints intact while applying the suggestions.
 - **Return** the final steps as a JSON dictionary in the format:  
   {{
     "step 1": "Description of step 1",
@@ -352,7 +392,20 @@ node_extract_prompt ="""You are an AI language model tasked with extracting node
 node_distill_prompt = """Given this list of nodes, distill the list into a few nodes which are the most relevant with the given bug report. Write only specific entity names that are integral to the bug report. Don't include general concept names.
 IMPORTANT: YOU MUST NOT ADD NEW NODES TO THE LIST OR CHANGE THE NAMES. YOU CAN ONLY REMOVE NODES.
 THE LIST: {node_list}"""
-step_cluster_prompt = """Cluster these steps into 4 step clusters. Don't change the steps and write them as it is."""
+step_cluster_prompt = """Cluster these steps into 4 step clusters. Don't change the steps and write them as it is.
+
+Return an actual JSON instance, not a JSON schema.
+Do not return keys such as "$defs", "properties", "required", or "title" unless they are part of a step title string.
+Your output must be exactly this shape:
+{{
+  "step_clusters": [
+    {{
+      "title": "cluster title",
+      "steps": ["original step 1", "original step 2"]
+    }}
+  ]
+}}
+Do not explain. Do not wrap in markdown. Do not output the schema definition."""
 step_selection_prompt = """Analyze the provided image and determine the most relevant step cluster from the given step clusters. For each decision, include a detailed reasoning trace explaining why a particular step cluster was selected, referencing the image's visual elements and their relationship to the steps provided. Provide annotations for the image, describing key features, context, and how they influence your decision-making.
 
 If the image correlates with the end of the steps, output 'END' and explain why the visual elements indicate the conclusion of the sequence. If the image does not relate to any of the given steps, output 'NOT RELEVANT' and describe why no connection can be drawn. Your output must include:
@@ -461,10 +514,15 @@ Do the titles and their relative titles match? Are there steps that need movemen
 Give your recommendations as a list where each point correlates to the respective step cluster."""
 cluster_rewrite_prompt = """Based on the feedback, move the steps provided between the clusters.
 DON'T CHANGE THE TITLES AND THE STEP CONTENTS. YOU CAN ONLY MOVE THEM.
+Return an actual JSON instance with key "step_clusters", not a JSON schema.
+Do not return "$defs", "properties", or "required".
 FEEDBACK:
 {feedback}"""
 
 final_cluster_prompt = """Given the outputs of image and video analysis related to a Minecraft bug report, synthesize this information to refine and rewrite the step clusters initially generated for reproducing the bug. The analysis outputs will provide insights into the visual and sequential aspects of the bug as it was reproduced, including potential alternate solutions demonstrated in the videos. Your task is to integrate these insights into the step clusters, ensuring they accurately reflect the observed steps and conditions leading to the bug, and consider whether the alternate solutions observed in the videos are more effective than the existing solutions in the step clusters.
+
+Return an actual JSON instance with key "step_clusters", not a JSON schema.
+Do not return "$defs", "properties", or "required".
 
 **Inputs:**
 

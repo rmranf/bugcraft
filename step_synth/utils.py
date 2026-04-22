@@ -5,6 +5,14 @@ from moviepy.video.io.VideoFileClip import VideoFileClip
 from PIL import Image
 import io
 from datetime import datetime, timedelta
+from step_synth.environment import (
+    STEP_SYNTH_MAX_CONTEXT_CHARS,
+    STEP_SYNTH_MAX_CONTEXT_TOKENS,
+    STEP_SYNTH_MAX_ITEM_CHARS,
+    STEP_SYNTH_MAX_ITEM_TOKENS,
+    STEP_SYNTH_MAX_REPORT_TOKENS,
+    STEP_SYNTH_MAX_WEB_ITEMS,
+)
 
 def get_filenames_from_folder(folder_path):
     """
@@ -219,11 +227,103 @@ def array_to_dict(arr):
         return arr
     return {i+1: arr[i] for i in range(len(arr))}
 
+def estimate_budget_tokens(text):
+    text = str(text or "")
+    return max(1, len(text) // 3)
+
+def _truncate_text(text, max_chars):
+    text = str(text or "").strip()
+    if len(text) <= max_chars:
+        return text
+    return text[: max_chars - 15].rstrip() + "\n...[truncated]"
+
+def _truncate_to_budget(text, *, max_chars, max_tokens):
+    text = str(text or "").strip()
+    if not text:
+        return ""
+
+    candidate = _truncate_text(text, max_chars)
+    if estimate_budget_tokens(candidate) <= max_tokens:
+        return candidate
+
+    allowed_chars = min(len(text), max_chars)
+    while allowed_chars > 128:
+        candidate = _truncate_text(text, allowed_chars)
+        if estimate_budget_tokens(candidate) <= max_tokens:
+            return candidate
+        allowed_chars = max(128, allowed_chars - max(allowed_chars // 8, 128))
+
+    return _truncate_text(text, 128)
+
+def _compress_content_item(item, index):
+    if isinstance(item, dict):
+        title = str(item.get("title", f"item_{index}")).strip()
+        text = item.get("text", item)
+    else:
+        title = f"item_{index}"
+        text = item
+    compact_text = _truncate_to_budget(
+        text,
+        max_chars=STEP_SYNTH_MAX_ITEM_CHARS,
+        max_tokens=STEP_SYNTH_MAX_ITEM_TOKENS,
+    )
+    return f"[{index}] {title}\n{compact_text}"
+
+def build_step_synth_context(bug_report, content):
+    report_text = _truncate_to_budget(
+        bug_report,
+        max_chars=STEP_SYNTH_MAX_CONTEXT_CHARS // 2,
+        max_tokens=STEP_SYNTH_MAX_REPORT_TOKENS,
+    )
+    sections = [str(report_text)]
+
+    normalized_items = []
+    if isinstance(content, dict):
+        iterable = content.values()
+    elif isinstance(content, list):
+        iterable = content
+    else:
+        iterable = [content] if content else []
+
+    for item in iterable:
+        normalized_items.append(item)
+
+    if normalized_items:
+        compact_items = []
+        omitted_items = 0
+        for index, item in enumerate(normalized_items[:STEP_SYNTH_MAX_WEB_ITEMS], start=1):
+            compact_item = _compress_content_item(item, index)
+            candidate_items = compact_items + [compact_item]
+            candidate_sections = sections + ["WEB CONTENT (COMPRESSED):\n" + "\n\n".join(candidate_items)]
+            candidate_combined = "\n\n".join(section for section in candidate_sections if section.strip())
+            if (
+                len(candidate_combined) <= STEP_SYNTH_MAX_CONTEXT_CHARS
+                and estimate_budget_tokens(candidate_combined) <= STEP_SYNTH_MAX_CONTEXT_TOKENS
+            ):
+                compact_items.append(compact_item)
+            else:
+                omitted_items = len(normalized_items) - len(compact_items)
+                break
+        if compact_items:
+            sections.append("WEB CONTENT (COMPRESSED):\n" + "\n\n".join(compact_items))
+        elif normalized_items:
+            omitted_items = len(normalized_items)
+        if len(normalized_items) > STEP_SYNTH_MAX_WEB_ITEMS:
+            omitted_items = max(omitted_items, len(normalized_items) - STEP_SYNTH_MAX_WEB_ITEMS)
+        if omitted_items > 0:
+            sections.append(
+                f"WEB CONTENT NOTE: {omitted_items} additional items omitted for budget."
+            )
+
+    combined = "\n\n".join(section for section in sections if section.strip())
+    return _truncate_to_budget(
+        combined,
+        max_chars=STEP_SYNTH_MAX_CONTEXT_CHARS,
+        max_tokens=STEP_SYNTH_MAX_CONTEXT_TOKENS,
+    )
+
 def prepare_br(bug_report, content):
-    content_str = str(array_to_dict(content))
-    if len(content_str) > 4:
-        return str(bug_report) + "\nWEB CONTENT:\n" + content_str
-    return str(bug_report)
+    return build_step_synth_context(bug_report, content)
 
 def selection_to_dict(selection):
     return {"annotation": selection.annotation , "reasoning": selection.reasoning, "conclusion": selection.conclusion}

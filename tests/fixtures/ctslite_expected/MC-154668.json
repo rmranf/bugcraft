@@ -1,0 +1,17 @@
+{
+  "schema_version": "cts_v0_1",
+  "bug_id": "MC-154668",
+  "reported_version": "1.14.2",
+  "entities": [],
+  "items": ["jigsaw_block"],
+  "ui_states": ["jigsaw_block_gui_open"],
+  "environment_states": [],
+  "actions": ["enter_invalid_text", "click_done"],
+  "order_sensitive": true,
+  "notes": [
+    "Crash occurs after entering invalid characters in the Jigsaw Block UI and clicking Done."
+  ],
+  "uncertainties": [
+    "It is unclear whether the invalid text must be entered in a specific field."
+  ]
+}

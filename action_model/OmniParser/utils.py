@@ -59,11 +59,38 @@ def get_caption_model_processor(model_name, model_name_or_path="Salesforce/blip2
         ).to(device)
     elif model_name == "florence2":
         from transformers import AutoProcessor, AutoModelForCausalLM 
-        processor = AutoProcessor.from_pretrained("microsoft/Florence-2-base", trust_remote_code=True)
+        processor_source = model_name_or_path
+        processor_files = ("preprocessor_config.json", "processor_config.json", "tokenizer_config.json")
+        if not os.path.isdir(model_name_or_path) or not any(
+            os.path.exists(os.path.join(model_name_or_path, file_name))
+            for file_name in processor_files
+        ):
+            processor_source = "microsoft/Florence-2-base"
+
+        processor_kwargs = {"trust_remote_code": True, "local_files_only": True}
+        model_kwargs = {"trust_remote_code": True}
+        if os.path.exists(model_name_or_path):
+            model_kwargs["local_files_only"] = True
+
+        try:
+            processor = AutoProcessor.from_pretrained(processor_source, **processor_kwargs)
+        except Exception as exc:
+            raise RuntimeError(
+                "Florence processor files are not available locally. "
+                "Provide processor/tokenizer files in FLORENCE_PATH or populate the local Hugging Face cache."
+            ) from exc
         if device == 'cpu':
-            model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.float32, trust_remote_code=True)
+            model = AutoModelForCausalLM.from_pretrained(
+                model_name_or_path,
+                torch_dtype=torch.float32,
+                **model_kwargs,
+            )
         else:
-            model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.float16, trust_remote_code=True).to(device)
+            model = AutoModelForCausalLM.from_pretrained(
+                model_name_or_path,
+                torch_dtype=torch.float16,
+                **model_kwargs,
+            ).to(device)
     return {'model': model.to(device), 'processor': processor}
 
 
@@ -404,6 +431,7 @@ def get_som_labeled_img(img_path, model=None, BOX_TRESHOLD = 0.01, output_coord_
     """
     image_source = Image.open(img_path).convert("RGB")
     w, h = image_source.size
+    ocr_text = list(ocr_text or [])
     if not imgsz:
         imgsz = (h, w)
     # print('image size:', w, h)
@@ -419,7 +447,7 @@ def get_som_labeled_img(img_path, model=None, BOX_TRESHOLD = 0.01, output_coord_
         ocr_bbox=ocr_bbox.tolist()
     else:
         print('no ocr bbox!!!')
-        ocr_bbox = None
+        ocr_bbox = []
     # filtered_boxes = remove_overlap(boxes=xyxy, iou_threshold=iou_threshold, ocr_bbox=ocr_bbox)
     # starting_idx = len(ocr_bbox)
     # print('len(filtered_boxes):', len(filtered_boxes), starting_idx)

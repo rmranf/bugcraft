@@ -1,0 +1,17 @@
+{
+  "schema_version": "cts_v0_1",
+  "bug_id": "MC-161882",
+  "reported_version": "19w39a",
+  "entities": ["bee", "player"],
+  "items": [],
+  "ui_states": ["inventory_open"],
+  "environment_states": ["bee_sting_effect_active"],
+  "actions": ["get_stung_by_bee", "open_inventory"],
+  "order_sensitive": true,
+  "notes": [
+    "Crash occurs when the inventory is opened while the bee sting effect is active."
+  ],
+  "uncertainties": [
+    "It is unclear whether any active status effect would reproduce the issue or only the bee sting effect."
+  ]
+}

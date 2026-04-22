@@ -1,0 +1,15 @@
+Generate at most 3 cheap probes from the trigger candidates.
+Return JSON only with this schema:
+{
+  "probes": [
+    {
+      "probe_id": "probe-1",
+      "probe_type": "item|entity|ui|environment|order",
+      "hypothesis": "...",
+      "short_setup_instruction": "...",
+      "expected_observable_outcome": "..."
+    }
+  ]
+}
+
+Each probe must be short and executable as a pre-check before full reproduction.

@@ -180,3 +180,16 @@ bug_reports/
 step_log_*
 step_clusters_log.json
 error_counts.txt
+
+# Local backup / restore artifacts: keep on disk, but keep them out of
+# comparable-run hygiene checks and default search/status noise.
+*.bak
+*.before_restore
+*.broken_backup
+
+# Local editor/tool noise that should not affect comparable-run tracking.
+.vscode/
+opencode.json
+run_ours_lite_*.log
+papers_bundle_*.zip
+figshare_share_page.html

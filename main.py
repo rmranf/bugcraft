@@ -1,18 +1,23 @@
-from step_synth.cli import FileProcessor
-from action_model.action_model_agent import ready_apis
 from backtrace import backtrace
-from action_model.macro_api import run_api as macro_run
 import os
 import threading
 import re
 import traceback  # Added import
-from action_model.minecraft_runner import kill_all_processes_except_cmd_python
 import argparse
 import json
 from dotenv import load_dotenv
 
 load_dotenv()
 #query : project = "Minecraft: Java Edition" AND (cf[11901] = Crash ) AND ("Confirmation Status" = Confirmed OR "Confirmation Status" = "Community Consensus" ) AND resolution = Fixed 
+
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+LEGACY_OUTPUT_DIR = os.path.join(REPO_ROOT, "legacy_main_outputs")
+ERROR_COUNTS_PATH = os.path.join(LEGACY_OUTPUT_DIR, "error_counts.txt")
+STEP_CLUSTERS_LOG_PATH = os.path.join(LEGACY_OUTPUT_DIR, "step_clusters_log.json")
+
+
+def ensure_legacy_output_dir():
+    os.makedirs(LEGACY_OUTPUT_DIR, exist_ok=True)
 
 def convert_version_string(version_string):
     """Converts a version string from a format like "1.16 Pre-release 2" to "1.16-pre2".
@@ -95,13 +100,33 @@ def dict_to_array(data):
   return result
 
 def main():
-    parser = argparse.ArgumentParser(description="Process bug reports and optionally execute steps.")
+    parser = argparse.ArgumentParser(
+        description="Legacy diagnostic/dev entrypoint. Comparable runs must use run_baseline.py or run_ours_lite.py."
+    )
+    parser.add_argument(
+        "--diagnostic-only",
+        action="store_true",
+        help="Acknowledge that main.py is excluded from comparable runs and is for diagnostic/dev use only.",
+    )
     parser.add_argument("--only-step", action="store_true", help="Only perform step extraction, do not execute steps.")
     args = parser.parse_args()
+
+    if not args.diagnostic_only:
+        raise SystemExit(
+            "main.py is diagnostic/dev-only and excluded from comparable runs. "
+            "Use run_baseline.py or run_ours_lite.py for official runner --profile workflows, "
+            "or pass --diagnostic-only to continue."
+        )
+
+    from step_synth.cli import FileProcessor
+    from action_model.action_model_agent import ready_apis
+    from action_model.macro_api import run_api as macro_run
+    from action_model.minecraft_runner import kill_all_processes_except_cmd_python
 
     macro_thread = threading.Thread(target=macro_run)
     macro_thread.daemon = True
     macro_thread.start()
+    ensure_legacy_output_dir()
     
     all_success = 0
     file_processor_errors = 0
@@ -130,7 +155,14 @@ def main():
                 file_paths = dir_contents[issue_json]
                 print(f"Processing files: {file_paths}")
                 
-                step_clusters = file_processor.analyze(None, bug_description, version, None, None, None)
+                step_clusters = file_processor.analyze(
+                    None,
+                    bug_description,
+                    version,
+                    None,
+                    None,
+                    {"profile_name": "E2", "comparable_entrypoint": False},
+                )
                 step_clusters = dict_to_array(step_clusters)
                 print(f"Step clusters: {step_clusters}")
 
@@ -146,7 +178,7 @@ def main():
                 analyze_errors += 1
                 error_trace = traceback.format_exc()  # Get full stack trace
                 print(f"Error in file_processor.analyze for {issue_json}:\n{error_trace}")
-                with open("error_counts.txt", "a") as f:
+                with open(ERROR_COUNTS_PATH, "a", encoding="utf-8") as f:
                     f.write(f"Error in file_processor.analyze for {issue_json}:\n{error_trace}\n")
                 continue
 
@@ -167,14 +199,14 @@ def main():
                     ready_apis_errors += 1
                     error_trace = traceback.format_exc()  # Get full stack trace
                     print(f"Error in ready_apis for {issue_json}:\n{error_trace}")
-                    with open("error_counts.txt", "a") as f:
+                    with open(ERROR_COUNTS_PATH, "a", encoding="utf-8") as f:
                         f.write(f"Error in ready_apis for {issue_json}:\n{error_trace}\n")
                 kill_all_processes_except_cmd_python()
         except Exception as e:
             file_processor_errors += 1
             error_trace = traceback.format_exc()  # Get full stack trace
             print(f"Error processing {issue_json}:\n{error_trace}")
-            with open("error_counts.txt", "a") as f:
+            with open(ERROR_COUNTS_PATH, "a", encoding="utf-8") as f:
                 f.write(f"Error processing {issue_json}:\n{error_trace}\n")
 
     print(f"Total successes: {all_success}")
@@ -182,13 +214,13 @@ def main():
     print(f"Total analyze errors: {analyze_errors}")
     print(f"Total ready_apis errors: {ready_apis_errors}")
 
-    with open("error_counts.txt", "w") as f:
+    with open(ERROR_COUNTS_PATH, "w", encoding="utf-8") as f:
         f.write(f"Total successes: {all_success}\n")
         f.write(f"Total file processing errors: {file_processor_errors}\n")
         f.write(f"Total analyze errors: {analyze_errors}\n")
         f.write(f"Total ready_apis errors: {ready_apis_errors}\n")
 
-    with open("step_clusters_log.json", "w") as f:
+    with open(STEP_CLUSTERS_LOG_PATH, "w", encoding="utf-8") as f:
         json.dump(log_data, f, indent=4)
 
 if __name__ == "__main__":

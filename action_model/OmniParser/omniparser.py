@@ -74,6 +74,8 @@ class OmniParser:
         # OCR
         ocr_bbox_rslt, _ = check_ocr_box(image_path, display_img=False, output_bb_format='xyxy', goal_filtering=None, easyocr_args={'paragraph': False, 'text_threshold': 0.8}, use_paddleocr=False)
         text, ocr_bbox = ocr_bbox_rslt
+        text = text or []
+        ocr_bbox = ocr_bbox or []
         cur_time_ocr = time.time()
 
         # SOM Labeling

@@ -1,0 +1,69 @@
+{
+  "manifest_name": "planner_semantic_eval_manifest_v1",
+  "created_at": "2026-04-18",
+  "purpose": "Planner and step-action semantics evaluation split with overfitting guards.",
+  "source_artifacts": [
+    "experiments/results/ab_compare/2026-04-18_09-44-46/summary.csv",
+    "experiments/results/ab_compare/2026-04-18_09-44-46/clean_subset_summary.json",
+    "notes/planner_semantics_hard_cases_2026-04-18.md",
+    "notes/mc_259240_regression_memo_2026-04-18.md",
+    "notes/experiment_rulebook_2026-04-18.md",
+    "experiments/results/tuning/qwen35_ours_lite_clean82_2026-04-06/bug_split.json"
+  ],
+  "invalid_run_policy": {
+    "invalid_failure_codes": [
+      "window_not_foreground",
+      "reflection_parse_failed",
+      "thought_action_parse_failed",
+      "contract_mismatch"
+    ],
+    "invalid_failure_subtypes": [
+      "no_foreground_window",
+      "write_empty_string_argument"
+    ],
+    "note": "Infra/parser-invalid runs should not be used to accept planner rules."
+  },
+  "subsets": {
+    "regression_gate_bug_ids": [
+      "MC-259240"
+    ],
+    "semantic_dev_bug_ids": [
+      "MC-161882",
+      "MC-153355",
+      "MC-184730",
+      "MC-197197"
+    ],
+    "semantic_holdout_clean_bug_ids": [
+      "MC-270475",
+      "MC-248926",
+      "MC-260194"
+    ],
+    "infra_watchlist_bug_ids": [
+      "MC-198725",
+      "MC-249712",
+      "MC-271461",
+      "MC-253402"
+    ]
+  },
+  "selection_rationale": {
+    "MC-259240": "Primary regression gate. Baseline success -> treatment fail in cached clean A/B. Must not be worsened by new planner rules.",
+    "MC-161882": "Hard semantic case where the causal event boundary is bee sting before render-trigger action.",
+    "MC-153355": "Supplied-world and persistent-state case. Exposes incorrect synthetic reconstruction assumptions.",
+    "MC-184730": "UI-only menu crash case. Good for tightening short deterministic menu plans without world-state drift.",
+    "MC-197197": "Default-superflat semantics case. Good for forbidding unnecessary customization and hidden assumptions.",
+    "MC-270475": "Positive holdout example where treatment already helps. Should remain a success after planner changes.",
+    "MC-248926": "Clean holdout failure currently landing in wrong_menu. Useful for checking generalized UI/menu semantic improvements.",
+    "MC-260194": "Another clean holdout wrong_menu case. Useful for validating menu/generalization beyond a single bug.",
+    "MC-198725": "Infra watchlist case from current A/B. Keep out of rule acceptance until window/foreground noise is handled.",
+    "MC-249712": "Infra watchlist with foreground invalid baseline. Useful for ops stability, not planner acceptance.",
+    "MC-271461": "Infra/parser watchlist with baseline parse failure. Useful for monitoring but not primary rule acceptance.",
+    "MC-253402": "Watchlist case with baseline contract mismatch. Keep separate from planner-rule acceptance."
+  },
+  "acceptance_policy": {
+    "rule_proposal_generation": "Use only semantic_dev_bug_ids for drafting planner or step-order rules.",
+    "regression_gate": "A new rule should not worsen MC-259240 relative to the current cached clean A/B diagnosis.",
+    "holdout_promotion_minimum": "Promote a rule only if it improves at least one semantic_dev bug and does not regress semantic_holdout_clean_bug_ids.",
+    "preferred_promotion_bar": "Stronger preference: improvement on at least two semantic_dev bugs or one semantic_dev bug plus one semantic_holdout_clean bug.",
+    "infra_watchlist_usage": "Use infra_watchlist_bug_ids only to monitor operational stability; they do not count as acceptance evidence."
+  }
+}

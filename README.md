@@ -60,16 +60,75 @@ The bugcraft_bench folder contains the final 86 bug reports that can be reliably
 
 **Important:** **Run the following commands in a terminal with administrator privileges**. This is crucial for BugCraft to interact with application windows correctly and perform necessary actions.
 
-**Full Pipeline (Step Synthesizer + Action Model):**
+**Comparable Baseline / Executor Runs:**
 
 ```bash
-python main.py
+python run_baseline.py --profile B0_H
 ```
 
-**Step Synthesizer Only:**
+```bash
+python run_baseline.py --profile E1
+```
 
 ```bash
-python main.py --only-step
+python run_baseline.py --profile E2
+```
+
+**Comparable Ours-Lite Runs:**
+
+```bash
+python run_ours_lite.py
+```
+
+**Option A Environment Audit / Pair Orchestration:**
+
+```bash
+python run_environment_audit.py --execution-environment-class dedicated_vm --execution-environment-label vm-gpu-01
+```
+
+```bash
+python run_comparable_pair.py --profile B0_H --require-comparable-runner --execution-environment-class dedicated_vm --execution-environment-label vm-gpu-01 --bug-ids MC-147152 MC-149792
+```
+
+Use `run_comparable_pair.py` only as an orchestration wrapper. The official comparable child entrypoints remain `run_baseline.py --profile ...` and `run_ours_lite.py`.
+
+Comparable execution now also depends on the approved comparable environment definition, not just the runner path. See:
+
+- `experiments/docs/COMPARABLE_ENVIRONMENT_DEFINITION_V3_2026-03-29.md`
+- `experiments/docs/INTERACTIVE_RUNNER_CONTRACT_2026-03-28.md`
+- `experiments/docs/OPTION_A_APPROVED_ENVIRONMENT_CHECKLIST_2026-03-29.md`
+
+Under `paper_aligned_v1`, the comparable target is a stable interactive Windows GUI environment on a dedicated VM or dedicated test machine with `operator_assist=none` and passing readiness checks. Both `physical_console` and `approved_active_rdp` can qualify when the approved environment class and session readiness checks are satisfied.
+
+Current operational priority is:
+
+1. `dedicated_test_machine`
+2. `dedicated_vm`
+
+If you want the preflight audit and pair orchestration bundled into a single Option A validation flow, use:
+
+```bash
+python run_option_a_validation.py --profile B0_H --require-comparable-runner --execution-environment-class dedicated_vm --execution-environment-label vm-gpu-01 --bug-ids MC-147152 MC-149792
+```
+
+If you want the paper-aligned approved-environment operational flow, use:
+
+```bash
+python run_approved_environment_protocol.py --profile B0_H --require-comparable-runner --execution-environment-class dedicated_test_machine --execution-environment-label lab-node-01 --bug-ids MC-153355 --dry-run-only
+```
+
+If the approved-environment preflight is blocked but you still want deeper environment evidence, use the diagnostic-only probe path:
+
+```bash
+python run_approved_environment_protocol.py --profile B0_H --execution-environment-class dedicated_test_machine --execution-environment-label lab-node-01 --bug-ids MC-153355 --allow-diagnostic-probe-on-blocked
+```
+
+That path is explicitly diagnostic-only and must not be treated as an approved comparable run.
+
+**Diagnostic / Dev-Only Legacy Path:**
+
+```bash
+python main.py --diagnostic-only
 ```
 
 ## Configuration Options
@@ -100,6 +159,7 @@ python main.py --only-step
 3. **API Keys**:
     -   An OpenAI API key (specifically for `gpt-4o`) is mandatory for the default configuration.
     -   A Tavily API key is only required if you enable `USE_SEARCH=True`.
+4. **Comparable Results**: Treat only `run_baseline.py --profile ...` and `run_ours_lite.py` as official comparable entrypoints. `main.py` is diagnostic/dev-only and excluded from baseline comparison.
 
 For optimal performance, we recommend:
 

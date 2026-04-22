@@ -1,8 +1,10 @@
 from typing import List, Optional, Dict
 from step_synth.environment import *
 from step_synth.analyze import *
+from step_synth import chains as step_chains
 from step_synth.utils import *
 from step_synth.logger import logger
+from experiments.common.profile_config import resolve_step_synth_profile_name
 import threading
 import tempfile
 import os
@@ -16,6 +18,7 @@ class FileProcessor:
     def __init__(self):
         self.filenames = get_filenames_from_folder(WIKI_DIRECTORY)
         self.staged_files = {}  # Dictionary to store staged files
+        self.current_step_synth_runtime = {}
         
     def verify_world_structure(self, world_path):
         """
@@ -63,6 +66,15 @@ class FileProcessor:
             - worlds: List of world paths
             - datapacks: List of datapack paths
         """
+        step_synth_profile_name = resolve_step_synth_profile_name(config.get("profile_name", "E2"))
+        comparable_entrypoint = bool(config.get("comparable_entrypoint", False))
+        self.current_step_synth_runtime = step_chains.configure_step_synth_profile(
+            profile_name=step_synth_profile_name,
+            comparable_entrypoint=comparable_entrypoint,
+            source="comparable_runner" if comparable_entrypoint else "diagnostic_or_legacy",
+        )
+        logger.log(self.current_step_synth_runtime, "step_synth_runtime")
+
         # First extract all archives
         extracted_paths = {}
         archive_extensions = ['.zip', '.rar', '.7z', '.tar', '.gz', '.tar.gz']

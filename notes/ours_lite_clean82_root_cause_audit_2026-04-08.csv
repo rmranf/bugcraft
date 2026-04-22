@@ -1,0 +1,85 @@
+﻿bug_id,success,failure_code,root_cause_bucket,loop_primary_subtype,loop_invalid_command_origin,loop_dominant_invalid_command_family,top_command_payload
+MC-147152,False,judgment_missing_classification,parser_contract_error,unknown_command_retry_loop,step_synth_injected_command,summon,/summon ender_dragon ~ ~10 ~
+MC-149792,False,judgment_missing_classification,parser_contract_error,,,,
+MC-153355,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-154668,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,give,/give @s jigsaw
+MC-156389,False,iteration_limit_exceeded,behavior_loop,loading_or_ingame_state_misread_loop,,,
+MC-158484,False,macro_bad_payload,command_payload_error,,,,
+MC-159455,False,iteration_limit_exceeded,command_semantic_loop,invalid_command_argument_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-160102,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-160248,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,give,/give @s slime_spawn_egg
+MC-161268,False,invalid_window_handle,window_runtime_error,,,,
+MC-161882,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-161902,False,invalid_window_handle,window_runtime_error,,,,
+MC-162586,False,iteration_limit_exceeded,command_semantic_loop,crosshair_as_menu_context_loop,mixed_invalid_command_origin,tp,/tp @s ~ ~-10 ~
+MC-162616,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-164038,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,scoreboard,"scoreboard objectives add _ dummy {""nbt"": """", ""storage"": """"}"
+MC-166004,False,macro_bad_payload,command_payload_error,unknown_command_retry_loop,mixed_invalid_command_origin,tp,/tp @s 29 75 -92
+MC-171020,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,kill,/kill
+MC-172374,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,tp,/tp ~ 1000000000000 ~
+MC-174498,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,give,/give @s piglin
+MC-178259,False,connection_timeout,connection_timeout,,,,
+MC-180257,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,gamemode,/gamemode creative
+MC-184730,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,gamemode,/gamemode creative
+MC-185285,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,mixed_invalid_command_origin,gamerule,/gamerule doDaylightCycle false
+MC-188451,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,give,/give @s minecraft:shulker_box
+MC-195544,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,summon,"/summon minecraft:husk ~ ~ ~ {Passengers:[{id:guardian,Passengers:[{id:wither_skeleton}]}]}"
+MC-195582,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-197122,False,reflection_parse_failed,parser_contract_error,,,,
+MC-197197,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-198414,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,gamemode,/gamemode creative
+MC-198514,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,worldmenu,/worldmenu
+MC-198725,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,setworldname,/setworldname Nether
+MC-201885,False,macro_bad_payload,command_payload_error,,,,
+MC-202760,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,step_synth_injected_command,summon,/summon bee ~ ~1 ~
+MC-210408,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,kill,/kill @p
+MC-213788,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-222517,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,gamemode,/gamemode creative
+MC-231185,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,tp,/tp @p spawn
+MC-235574,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,gamemode,/gamemode creative
+MC-235964,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,tp,/tp @s ~ ~1 ~
+MC-236656,False,iteration_limit_exceeded,command_semantic_loop,crosshair_as_menu_context_loop,action_model_hallucinated_command,tp,/tp @p ~1 ~10 ~1
+MC-237330,False,judgment_missing_classification,parser_contract_error,,,,
+MC-238375,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,worldborder,/worldborder set 10000
+MC-241774,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-241775,False,macro_bad_payload,command_payload_error,,,,
+MC-248523,False,invalid_window_handle,window_runtime_error,,,,
+MC-248926,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode survival
+MC-249712,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,tp,/tp @s 2500 100 3000
+MC-250919,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,setblock,/give @s minecraft:repeating_command_block
+MC-250939,False,invalid_window_handle,window_runtime_error,,,,
+MC-251316,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,give,/give @s jigsaw
+MC-253402,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,step_synth_injected_command,gamemode,/gamemode survival
+MC-259240,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,mixed_invalid_command_origin,keybind,/keybind w minecraft:move_forward
+MC-259355,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,mixed_invalid_command_origin,execute,/execute positioned 40000000 0 0 run place structure minecraft:mansion
+MC-260194,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,gamemode,/gamemode creative
+MC-260355,False,reflection_parse_failed,parser_contract_error,,,,
+MC-261620,False,iteration_limit_exceeded,command_semantic_loop,unknown_block_type_retry_loop,mixed_invalid_command_origin,gamemode,/gamemode creative
+MC-268172,False,macro_bad_payload,command_payload_error,,,,
+MC-268408,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-268842,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,step_synth_injected_command,give,"/give @s painting{variant:""aztec""}"
+MC-268853,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,give,"/give @s painting{variant:""minecraft:earth""}"
+MC-268879,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,mixed_invalid_command_origin,give,/give @p minecraft:wolf_armor[minecraft:damage=2147483647]
+MC-268882,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,give,/worlds list
+MC-269635,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,step_synth_injected_command,give,"/give @s minecraft:lily_pad{Food:{Nutrition:4,SaturationModifier:0.1}}"
+MC-269644,True,,success,,,,
+MC-269670,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-270001,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,action_model_hallucinated_command,gamemode,/gamemode creative
+MC-270004,False,step_cluster_parse_failed,step_synth_contract_error,,,,
+MC-270097,False,thought_action_parse_failed,parser_contract_error,,,,
+MC-270475,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,quit,/quit
+MC-271001,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,give,"/give @s barrel[container=[{slot:0,item:{id:wooden_sword,count:2147483647}}]]"
+MC-271461,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,summon,"/summon villager ~ ~1 ~ {CustomName:""Test Armorer"",CustomNameVisible:1b,Profession:armorer,Level:5}"
+MC-272043,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-272406,False,step_cluster_parse_failed,step_synth_contract_error,,,,
+MC-275230,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-275246,False,iteration_limit_exceeded,command_semantic_loop,unknown_command_retry_loop,step_synth_injected_command,give,/give @s diamond
+MC-275566,False,iteration_limit_exceeded,behavior_loop,crosshair_as_menu_context_loop,,,
+MC-275883,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,mixed_invalid_command_origin,gamemode,/gamemode creative
+MC-276383,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-276476,False,iteration_limit_exceeded,command_semantic_loop,crosshair_as_menu_context_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-276533,False,iteration_limit_exceeded,command_semantic_loop,crosshair_as_menu_context_loop,step_synth_injected_command,gamemode,/gamemode creative
+MC-276621,False,macro_bad_payload,command_payload_error,,,,
+MC-277929,False,macro_bad_payload,command_payload_error,,,,
+MC-277955,True,,success,,,,
+MC-277967,False,iteration_limit_exceeded,command_semantic_loop,loading_or_ingame_state_misread_loop,step_synth_injected_command,time,/time set night
